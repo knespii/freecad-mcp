@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+*.pyc
+*.FCBak
+# local CAD work, not part of the MCP
+design/
