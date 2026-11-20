@@ -71,6 +71,41 @@ start vypneš proměnnou `FREECAD_MCP_AUTOSTART=0`, port změníš `FREECAD_MCP_
 - Headless test bez GUI:
   `flatpak run --command=FreeCADCmd org.freecad.FreeCAD -c "import sys; sys.path.insert(0,'addon/MCPBridge'); import mcp_bridge; mcp_bridge.serve_forever()"`
 
+## AutoExport (addon)
+
+`addon/AutoExport` po každém uložení dokumentu vyexportuje viditelná tělesa jako
+`<projekt>.stl` a `<projekt>.step` do `~/Documents/3dmodely` (změníš proměnnou
+`FREECAD_EXPORT_DIR`). Stejnojmenné STL/STEP vedle `.FCStd` tam předtím přesune.
+Vypnutí: `FREECAD_AUTOEXPORT=0`. Instalace jako u MCPBridge:
+
+```bash
+ln -sfn "$PWD/addon/AutoExport" ~/.var/app/org.freecad.FreeCAD/data/FreeCAD/v1-1/Mod/AutoExport
+```
+
+## OrcaSlicer MCP
+
+`server/orca_mcp.py` sliceuje přes příkazový řádek OrcaSliceru (testováno na 2.5.1 flatpak).
+Systémové profily jsou v OrcaSliceru zabalené a CLI je přes `inherits` nenačte, proto se
+sliceuje ze **šablony**: projektu `.3mf` uloženého z GUI (tiskárna + profil + filament,
+na podložce libovolný model). Při slicování se v šabloně vymění síť za zadané STL,
+upraví se nastavení a výsledek se ověří z hlavičky G-codu.
+
+| Nástroj | Co dělá |
+|---|---|
+| `list_templates`, `save_template` | šablony v `~/.local/share/orca-mcp/templates` |
+| `get_settings` | hodnoty nastavení šablony, hledání názvů klíčů |
+| `slice` | STL → `.gcode.3mf`; `overrides` (např. `wall_loops`, `sparse_infill_density`), `nozzle` `left`/`right` pro H2D, počet kusů |
+| `open_in_orca` | otevře soubor v GUI OrcaSliceru |
+
+Na tiskárnu nic neposílá – tisk se spouští z OrcaSliceru.
+
+```bash
+claude mcp add --scope user orcaslicer -- "$PWD/.venv/bin/python" "$PWD/server/orca_mcp.py"
+```
+
+Proměnné: `ORCA_CMD` (výchozí `flatpak run com.orcaslicer.OrcaSlicer`), `ORCA_DATADIR`
+(konfigurace OrcaSliceru), `ORCA_MCP_HOME` (šablony a dočasné úlohy).
+
 ## Licence
 
 MIT
