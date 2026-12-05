@@ -137,6 +137,60 @@ def save_template(name: str, project_path: str) -> str:
 
 
 @mcp.tool()
+def template_from_presets(
+    name: str,
+    base: str,
+    printer: str,
+    process: str,
+    filament: str,
+    bed_type: str | None = None,
+) -> str:
+    """Create a template for another printer/process/filament from OrcaSlicer's system
+    preset names, without the GUI. `base` is any existing template (only its file
+    structure is reused). Names must match OrcaSlicer exactly, e.g. printer
+    "Bambu Lab P1S 0.4 nozzle", process "0.20mm Standard @BBL X1C", filament
+    "Generic PETG" or "Bambu PETG Basic @BBL X1C". bed_type e.g. "Textured PEI Plate",
+    "High Temp Plate", "Cool Plate", "Engineering Plate".
+    The CLI fills every value from those presets when slicing; check the first slice's
+    report (printer_settings_id, filament_type, temperatures) to confirm the names."""
+    src = _template_path(base)
+    if not src.is_file():
+        raise OrcaError(f"Template {base!r} not found")
+    with zipfile.ZipFile(src) as z:
+        files = {n: z.read(n) for n in z.namelist()}
+    cfg = json.loads(files["Metadata/project_settings.config"])
+    n_fil = len(cfg.get("filament_settings_id") or [1])
+    cfg["printer_settings_id"] = printer
+    cfg["print_settings_id"] = process
+    cfg["filament_settings_id"] = [filament] * n_fil
+    # The CLI checks these against the process preset's compatible printers.
+    cfg["printer_model"] = re.sub(r"\s+\d+(\.\d+)? nozzle$", "", printer)
+    cfg["print_compatible_printers"] = [printer]
+    cfg["upward_compatible_machine"] = []
+    cfg["default_print_profile"] = process
+    cfg["inherits_group"] = [""] * len(cfg.get("inherits_group") or ["", "", ""])
+    # Nothing differs from the system presets: every value comes from them.
+    cfg["different_settings_to_system"] = [""] * len(
+        cfg.get("different_settings_to_system") or ["", "", ""])
+    cfg["filament_map"] = ["1"] * n_fil
+    if bed_type:
+        cfg["curr_bed_type"] = bed_type
+    files["Metadata/project_settings.config"] = json.dumps(cfg, indent=4).encode()
+    ms = files["Metadata/model_settings.config"].decode()
+    ms = re.sub(r'key="filament_maps" value="[^"]*"',
+                f'key="filament_maps" value="{" ".join(["1"] * n_fil)}"', ms)
+    files["Metadata/model_settings.config"] = ms.encode()
+    dst = _template_path(name)
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED) as z:
+        for n, data in files.items():
+            z.writestr(n, data)
+    return dump({"saved": str(dst), "printer": printer, "process": process,
+                 "filament": filament, "bed_type": bed_type,
+                 "note": "Slice once and check the report to confirm the preset names resolved."})
+
+
+@mcp.tool()
 def get_settings(template: str, keys: list[str] | None = None, search: str | None = None) -> str:
     """Read setting values from a template. Give exact `keys`, or `search` (substring,
     e.g. 'infill' or 'support') to discover key names. With neither, returns a summary."""

@@ -93,6 +93,7 @@ upraví se nastavení a výsledek se ověří z hlavičky G-codu.
 | Nástroj | Co dělá |
 |---|---|
 | `list_templates`, `save_template` | šablony v `~/.local/share/orca-mcp/templates` |
+| `template_from_presets` | nová šablona jen z názvů systémových presetů (tiskárna, profil, filament, podložka) – bez GUI |
 | `get_settings` | hodnoty nastavení šablony, hledání názvů klíčů |
 | `slice` | STL → `.gcode.3mf`; `overrides` (např. `wall_loops`, `sparse_infill_density`), `nozzle` `left`/`right` pro H2D, počet kusů |
 | `open_in_orca` | otevře soubor v GUI OrcaSliceru |
